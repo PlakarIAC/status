@@ -1,4 +1,3 @@
-
 <!doctype html>
 <html lang="en">
 <head>
@@ -7,8 +6,8 @@
   <title>Services Status</title>
   <style>
     :root {
-      color-scheme: light dark;
-      --bg: #0b0d10;
+      color-scheme: light;
+      --bg: #ffffff;
       --panel: #12161c;
       --muted: #a6b0bf;
       --text: #e8eef7;
@@ -23,7 +22,7 @@
 
     @media (prefers-color-scheme: light) {
       :root {
-        --bg: #f6f7fb;
+        --bg: #ffffff;
         --panel: #ffffff;
         --muted: #475569;
         --text: #0b1220;
@@ -36,9 +35,7 @@
     body {
       margin: 0;
       font-family: var(--sans);
-      background: radial-gradient(1200px 600px at 10% -10%, rgba(45,212,191,0.22), transparent 60%),
-                  radial-gradient(900px 500px at 100% 10%, rgba(251,113,133,0.18), transparent 55%),
-                  var(--bg);
+      background: var(--bg);
       color: var(--text);
     }
 
@@ -278,18 +275,17 @@
   </section>
 </main>
 
-<script>
-  /**
+<script>  /**
    * SERVICES: configure what you want to check.
    *
    * Notes:
+   * - Status is considered UP only when the endpoint returns HTTP 200.
    * - Default method is HEAD; fallback is GET if HEAD fails (many servers disable HEAD).
-   * - If you set expectJson=true, the checker will do GET and optionally validate a field.
    * - This runs in the browser: you need CORS enabled on the target endpoints, or use a same-origin proxy.
    */
   const SERVICES = [
     // Example: a health endpoint that answers to HEAD/GET
-    { name: "API", url: "https://api.plakar.io", method: "HEAD" },
+    { name: "API", url: "/health", method: "HEAD" },
 
     // Example: force GET and validate JSON
     // { name: "Auth", url: "https://auth.example.com/healthz", method: "GET", expectJson: true, jsonPath: "status", jsonEquals: "ok" },
@@ -501,33 +497,8 @@
       if (baseOpts.method === "HEAD" && (res.status === 405 || res.status === 501)) {
         res = await fetchWithTimeout(def.url, { ...baseOpts, method: "GET" }, TIMEOUT_MS);
         statusCode = res.status;
-      }
-
-      if (def.expectJson) {
-        if ((baseOpts.method || "GET") !== "GET" && res.status === statusCode) {
-          // Ensure body exists
-        }
-        const ct = res.headers.get("content-type") || "";
-        const body = await res.text();
-        let parsed = null;
-        if (ct.includes("application/json")) {
-          parsed = JSON.parse(body);
-        } else {
-          // try parse anyway
-          try { parsed = JSON.parse(body); } catch { parsed = null; }
-        }
-
-        ok = res.ok;
-        if (ok && def.jsonPath) {
-          const v = getByPath(parsed, def.jsonPath);
-          if ("jsonEquals" in def) ok = (v === def.jsonEquals);
-          if (!ok) error = `JSON validation failed: ${def.jsonPath}=${String(v)}`;
-        }
-      } else {
-        ok = res.ok;
-      }
-
-      if (!ok && !error) error = `HTTP ${statusCode}`;
+      }      // Only HTTP 200 counts as UP
+      ok = (res.status === 200);      if (!ok && !error) error = `HTTP ${statusCode}`;
     } catch (e) {
       ok = false;
       error = (e && e.name === "AbortError") ? `Timeout after ${TIMEOUT_MS}ms` : (e?.message || String(e));
@@ -587,3 +558,4 @@
 </script>
 </body>
 </html>
+
